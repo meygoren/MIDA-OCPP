@@ -1,4 +1,5 @@
 const supabase = require('../db/supabase');
+const pendingCalls = require('../state/pendingCalls');
 
 const actionHandlers = {
   BootNotification: require('./messages/bootNotification'),
@@ -69,9 +70,19 @@ async function handleMessage(ws, chargerId, raw) {
   }
 
   if (messageType === 3 || messageType === 4) {
-    // CallResult / CallError sent in reply to a server-initiated Call. Phase 1 never
-    // sends outgoing Calls, so this only shows up once Phase 2 commands exist — log it.
+    // CallResult / CallError sent in reply to a server-initiated Call (Phase 2 commands).
     await logMessage(chargerId, 'incoming', messageType, null, messageId, msg.slice(2));
+
+    const pending = pendingCalls.get(messageId);
+    if (pending) {
+      pendingCalls.delete(messageId);
+      if (messageType === 3) {
+        pending.resolve(msg[2]);
+      } else {
+        const [, , errorCode, errorDescription] = msg;
+        pending.reject(new Error(`${errorCode}: ${errorDescription}`));
+      }
+    }
   }
 }
 

@@ -61,6 +61,23 @@ router.get('/:chargerId/meter-values', requireRole(), async (req, res) => {
   res.json((data || []).reverse());
 });
 
+// Firmware update history for the Charger Detail Firmware tab.
+router.get('/:chargerId/firmware-updates', requireRole(), async (req, res) => {
+  const allowed = await allowedChargerIds(req.profile, req.user.id);
+  if (allowed && !allowed.includes(req.params.chargerId)) {
+    return res.status(403).json({ error: 'No access to this charger' });
+  }
+
+  const { data, error } = await supabase
+    .from('firmware_updates')
+    .select('*')
+    .eq('charger_id', req.params.chargerId)
+    .order('requested_at', { ascending: false });
+
+  if (error) return res.status(500).json({ error: error.message });
+  res.json(data);
+});
+
 router.put('/:chargerId', requireRole(['admin', 'operator']), async (req, res) => {
   const { location_label, notes, customer_id, connector_count } = req.body;
   const { data, error } = await supabase

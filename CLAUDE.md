@@ -116,11 +116,14 @@ expenses, incidents, schedules, employees, legal, billing/tariffs, or fleet asse
 `DataTransfer` (logs + replies Accepted). `DiagnosticsStatusNotification` is logged generically by
 `ocpp/handler.js` (status log only, no dedicated file, per the brief's message map).
 
-### Outgoing (server → charger) — **Phase 2, not yet implemented**
+### Outgoing (server → charger) — **Phase 2, built**
 `RemoteStartTransaction`, `RemoteStopTransaction`, `Reset`, `UpdateFirmware`, `GetConfiguration`,
-`ChangeConfiguration`, `GetDiagnostics`, `UnlockConnector`, `ClearCache`. These will live under
-`server/ocpp/commands/` with a shared `sendCommand.js` helper (send + await CallResult, 30s
-timeout) — build this only when Phase 2 starts.
+`ChangeConfiguration`, `GetDiagnostics`, `UnlockConnector`, `ClearCache` — one module each under
+`server/ocpp/commands/`, all built on the shared `sendCommand.js` helper (send + await CallResult
+via `state/pendingCalls.js`, 30s timeout). Exposed to the dashboard via `routes/commands.js`
+(admin/operator only; operators are further scoped to their `charger_assignments`).
+`UpdateFirmware` additionally inserts a `firmware_updates` row (`status: 'pending'`) before
+sending — `FirmwareStatusNotification` then updates that row as progress comes in.
 
 ---
 
@@ -132,8 +135,9 @@ Chargers connect via WebSocket to `wss://your-server.railway.app/ocpp/{chargePoi
 - Message format is always `[2, id, action, payload]` (Call), `[3, id, payload]` (CallResult),
   `[4, id, errorCode, description, {}]` (CallError)
 - `crypto.randomUUID()` for message IDs
-- Every command send awaits its CallResult via a pending-calls Map with a 30s timeout (this
-  applies once Phase 2 commands exist — Phase 1 has no outgoing Calls)
+- Every command send awaits its CallResult via `state/pendingCalls.js` (a `Map<messageId, {resolve,
+  reject}>`) with a 30s timeout — populated by `sendCommand.js`, drained by `ocpp/handler.js` when
+  the matching CallResult/CallError arrives
 - Every incoming and outgoing message is logged to `ocpp_logs`
 
 ### StatusNotification connector statuses
@@ -173,7 +177,7 @@ Dark-theme internal operations dashboard. Not a marketing site. No emojis, no ma
 - Max content width 1280px centered; cards `border-radius: 12px`, subtle borders
 - Every screen should answer: "What is happening with my chargers right now?"
 
-### Left Sidebar Nav (Phase 1 — 8 items + Accounts for admins)
+### Left Sidebar Nav (all 9 items + Accounts for admins — full nav, Phase 1 + 2 both built)
 
 ```
 Dashboard    →  /              (charger grid overview)
@@ -181,6 +185,7 @@ Sessions     →  /sessions      (session history table)
 Logs         →  /logs          (raw OCPP message log)
 RFID Tags    →  /rfid          (RFID tag management)
 Issues       →  /issues        (basic issue tracking, badge for open count)
+OCPP Config  →  /ocpp-config   (GetConfiguration / ChangeConfiguration UI)
 Export Data  →  /export        (CSV export)
 Customers    →  /customers     (simple tenant/CRM list)
 Settings     →  /settings
@@ -189,10 +194,8 @@ Admin-only:
 Accounts     →  /accounts      (create/manage user accounts)
 ```
 
-`OCPP Config` (`/ocpp-config`) is part of the final nav design but is **deferred to Phase 2** —
-its only purpose (GetConfiguration/ChangeConfiguration) doesn't exist yet, so it's left out rather
-than linking to an empty page. Add it back when Phase 2 commands land. Do not add any other tabs
-(Charge Trucks, Billing, Truck Map, Fleet & Assets, etc. — see "Explicitly Do NOT Build" below).
+Do not add any other tabs (Charge Trucks, Billing, Truck Map, Fleet & Assets, etc. — see
+"Explicitly Do NOT Build" below).
 
 ### Customer Switcher
 Pill dropdown at top of sidebar, ships with one entry:
@@ -212,20 +215,20 @@ Online/Available green `#47a141`, Charging blue `#3b82f6`, Faulted red `#ef4444`
 
 ## Page Status
 
-| Page | Route | Phase 1 status |
+| Page | Route | Status |
 |---|---|---|
 | Login | `/login` | built |
 | Dashboard | `/` | built — stat cards + ChargerCard grid, 10s polling |
-| Charger Detail | `/charger/:id` | built — **Overview tab only** (status, boot info, recent meter chart). Sessions/Meter Data/Config/Logs/Firmware tabs and the Command Panel (Reboot/Remote Start/Stop/Unlock/Get Config/Push Firmware) are Phase 2. |
+| Charger Detail | `/charger/:id` | built — all 6 tabs (Overview, Sessions, Meter Data, Config, Logs, Firmware) plus the Command Panel (Reboot/Remote Start/Stop/Unlock Connector/Get Config/Push Firmware), each with a confirm modal and an Accepted/Rejected/Timeout result. |
 | Sessions | `/sessions` | built — table + filters + CSV export button |
 | Logs | `/logs` | built — table, expandable JSON payload, filters |
 | RFID Tags | `/rfid` | built — simple CRUD |
 | Issues | `/issues` | built — ticket list + `issue_settings` alert config |
+| OCPP Config | `/ocpp-config` | built — charger picker + GetConfiguration/ChangeConfiguration table |
 | Export Data | `/export` | built |
 | Customers | `/customers` | built — simple CRM, no billing |
 | Accounts | `/accounts` | built — admin-only, create users, assign roles + charger access |
 | Settings | `/settings` | built — basic app settings |
-| OCPP Config | `/ocpp-config` | **not built — Phase 2** |
 
 ---
 
@@ -262,14 +265,21 @@ See `.env.example` at repo root. Never commit `.env`.
 **Done when:** a physical charger can connect, shows online in the dashboard, and an admin can
 create a new user account and assign it charger access.
 
-### Phase 2 — Remote Control & Diagnostics (not started)
-- [ ] `server/ocpp/commands/` + `sendCommand.js` helper + `routes/commands.js`
-- [ ] RemoteStartTransaction / RemoteStopTransaction / Reset from the dashboard (`CommandPanel.jsx`)
-- [ ] UpdateFirmware (OTA), firmware update history tab
-- [ ] GetConfiguration / ChangeConfiguration UI (`OcppConfig.jsx`, nav item re-added)
-- [ ] Full Logs page raw OCPP viewer polish
-- [ ] Email alert when a charger goes offline (SendGrid) — `alertService.js` scaffold already
-      exists and is wired into the heartbeat sweep; just needs a configured `SENDGRID_API_KEY`
+### Phase 2 — Remote Control & Diagnostics (built)
+- [x] `server/ocpp/commands/` + `sendCommand.js` helper + `routes/commands.js`
+- [x] RemoteStartTransaction / RemoteStopTransaction / Reset from the dashboard (`CommandPanel.jsx`)
+- [x] UpdateFirmware (OTA), firmware update history tab
+- [x] GetConfiguration / ChangeConfiguration UI (`OcppConfig.jsx` + the Charger Detail Config tab,
+      nav item re-added)
+- [x] Full Logs page raw OCPP viewer (already built in Phase 1; also on the Charger Detail Logs tab)
+- [ ] Email alert when a charger goes offline (SendGrid) — `alertService.js` is wired into the
+      heartbeat sweep and the Issues alert flow; still needs a configured `SENDGRID_API_KEY` to
+      actually send (no-ops until then)
+- [ ] GetDiagnostics and ClearCache have command modules + REST endpoints but no dedicated UI
+      buttons yet — the brief's Command Panel spec only calls for the other six; add buttons if
+      the user asks for them
+
+**Done when:** you can reboot a charger and push a firmware update from the browser — both work.
 
 ### Phase 3+ (defer — do not build unless explicitly asked)
 Additional customers beyond EN-SIT, billing/cost tracking, fleet/vehicle/logistics management,

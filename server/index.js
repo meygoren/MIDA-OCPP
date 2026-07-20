@@ -19,6 +19,7 @@ const adminRouter = require('./routes/admin');
 const meRouter = require('./routes/me');
 const exportRouter = require('./routes/export');
 const notificationsRouter = require('./routes/notifications');
+const commandsRouter = require('./routes/commands');
 
 const app = express();
 app.use(cors());
@@ -36,6 +37,7 @@ app.use('/api/admin', adminRouter);
 app.use('/api/me', meRouter);
 app.use('/api/export', exportRouter);
 app.use('/api/notifications', notificationsRouter);
+app.use('/api/commands', commandsRouter);
 
 const server = http.createServer(app);
 const wss = new WebSocketServer({

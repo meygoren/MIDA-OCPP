@@ -9,6 +9,7 @@ import Sessions from './pages/Sessions';
 import Logs from './pages/Logs';
 import RfidTags from './pages/RfidTags';
 import Issues from './pages/Issues';
+import OcppConfig from './pages/OcppConfig';
 import ExportPage from './pages/Export';
 import Customers from './pages/Customers';
 import Accounts from './pages/Accounts';
@@ -48,6 +49,7 @@ export default function App() {
       <Route path="/logs" element={<Protected><Logs /></Protected>} />
       <Route path="/rfid" element={<Protected><RfidTags /></Protected>} />
       <Route path="/issues" element={<Protected><Issues /></Protected>} />
+      <Route path="/ocpp-config" element={<Protected><OcppConfig /></Protected>} />
       <Route path="/export" element={<Protected><ExportPage /></Protected>} />
       <Route path="/customers" element={<Protected><Customers /></Protected>} />
       <Route path="/settings" element={<Protected><Settings /></Protected>} />
